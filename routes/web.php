@@ -91,7 +91,8 @@ Route::get('/stokgudang/{id}/edit', [StokGudangController::class, 'edit'])
 
 Route::delete('/stok-gudang/{id}', [StokGudangController::class, 'destroy'])
     ->name('stokgudang.destroy');
-
+Route::post('/stokgudang/barang-keluar', [StokGudangController::class, 'storeOut'])
+    ->name('stokgudang.out');
 
 Route::prefix('laporan')->name('laporan.')->group(function () {
     Route::get('/', [LaporanController::class, 'index'])->name('index');

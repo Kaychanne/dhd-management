@@ -16,17 +16,17 @@
         </div>
         <nav class="sidebar-menu">
             <div class="menu-group">
-                <a href="{ route('inventori.index') }" class="menu-item menu-toggle menu-parent-active">
+                <a href="{{ route('inventori.index') }}" class="menu-item menu-toggle menu-parent-active">
                     <i data-lucide="package"></i><span>Inventori &amp; Stok</span><i data-lucide="chevron-up" class="arrow"></i>
                 </a>
                 <div class="submenu open">
-                    <a href="{ route('masterharga.index') }">Master Harga</a>
-                    <a href="{ route('supplier.index') }">Supplier</a>
-                    <a href="{ route('pembelianstok.index') }">Pembelian &amp; Stok</a>
-                    <a href="{ route('stokgudang.index') }" class="active">Stok Gudang</a>
+                    <a href="{{ route('masterharga.index') }}">Master Harga</a>
+                    <a href="{{ route('supplier.index') }}">Supplier</a>
+                    <a href="{{ route('pembelianstok.index') }}">Pembelian &amp; Stok</a>
+                    <a href="{{ route('stokgudang.index') }}" class="active">Stok Gudang</a>
                 </div>
             </div>
-            <a href="{ Route::has('laporan.index') ? route('laporan.index') : '#' }" class="menu-item">
+            <a href="{{ Route::has('laporan.index') ? route('laporan.index') : '#' }}" class="menu-item">
                 <i data-lucide="file-text"></i><span>Laporan</span>
             </a>
         </nav>
@@ -36,7 +36,7 @@
             <button type="button" class="theme-button" onclick="changeTheme()">
                 <i data-lucide="palette"></i><span>Change Theme</span>
             </button>
-            <form method="POST" action="{ route('logout') }" class="logout-form">
+            <form method="POST" action="{{ route('logout') }}" class="logout-form">
                 @csrf
                 <button type="submit" class="logout-button"><i data-lucide="log-out"></i><span>Logout</span></button>
             </form>
@@ -56,8 +56,8 @@
                 </div>
                 <button type="button" class="notification-button"><i data-lucide="bell"></i><span class="notification-dot"></span></button>
                 <div class="admin-profile">
-                    <div class="admin-avatar">{ strtoupper(substr(auth()->user()->name ?? 'ST', 0, 2)) }</div>
-                    <span>{ auth()->user()->name ?? 'Steven' }</span>
+                    <div class="admin-avatar">{{ strtoupper(substr(auth()->user()->name ?? 'ST', 0, 2)) }}</div>
+                    <span>{{ auth()->user()->name ?? 'Steven' }}</span>
                     <i data-lucide="chevron-down"></i>
                 </div>
             </div>
@@ -68,7 +68,7 @@
                 <div class="inventory-header">
                     <div class="inventory-title">
                         <div class="breadcrumb">
-                            <a href="{ route('stokgudang.index') }">Stok Gudang</a>
+                            <a href="{{ route('stokgudang.index') }}">Stok Gudang</a>
                             <i data-lucide="chevron-right"></i>
                             <span>Edit Barang</span>
                         </div>
@@ -76,21 +76,21 @@
                         <p>Perbarui informasi material dan batas minimum stok gudang.</p>
                     </div>
                     <div class="header-action">
-                        <a href="{ route('stokgudang.index') }" class="btn btn-secondary">
+                        <a href="{{ route('stokgudang.index') }}" class="btn btn-secondary">
                             <i data-lucide="arrow-left"></i> Kembali
                         </a>
                     </div>
                 </div>
 
                 @if(session('error'))
-                    <div class="alert-box-error">{ session('error') }</div>
+                    <div class="alert-box-error">{{ session('error') }}</div>
                 @endif
                 @if($errors->any())
                     <div class="alert-box-error">
                         <strong>Periksa kembali data berikut:</strong>
                         <ul>
                             @foreach($errors->all() as $error)
-                                <li>{ $error }</li>
+                                <li>{{ $error }}</li>
                             @endforeach
                         </ul>
                     </div>
@@ -114,17 +114,30 @@
                                     @error('name')<span class="error-msg">{{ $message }}</span>@enderror
                                 </div>
                                 <div class="form-group">
-                                    <label for="warehouse_category_id">Kategori Gudang</label>
+                                    <label for="warehouse_category_id">Kategori Gudang <span class="required">*</span></label>
                                     <select name="warehouse_category_id" id="warehouse_category_id" required>
                                         <option value="">-- Pilih Kategori Gudang --</option>
-
                                         @foreach ($warehouseCategories as $category)
                                             <option value="{{ $category->id }}"
-                                                {{ old('warehouse_category_id', $material->warehouse_category_id) == $category->id ? 'selected' : '' }}>
+                                                @selected(old('warehouse_category_id', $material->warehouse_category_id) == $category->id)>
                                                 {{ $category->name }}
                                             </option>
                                         @endforeach
                                     </select>
+                                    @error('warehouse_category_id')<span class="error-msg">{{ $message }}</span>@enderror
+                                </div>
+                                <div class="form-group">
+                                    <label for="category_id">Kategori Barang <span class="required">*</span></label>
+                                    <select name="category_id" id="category_id" required>
+                                        <option value="">-- Pilih Kategori Barang --</option>
+                                        @foreach ($categories as $cat)
+                                            <option value="{{ $cat->id }}"
+                                                @selected(old('category_id', $material->category_id) == $cat->id)>
+                                                {{ $cat->name }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    @error('category_id')<span class="error-msg">{{ $message }}</span>@enderror
                                 </div>
                                 <div class="form-group">
                                     <label for="brand_id">Brand <span class="required">*</span></label>
@@ -164,7 +177,7 @@
                                 </div>
                                 <div class="form-group">
                                     <label>Stok Saat Ini</label>
-                                    <input type="text" value="{{ number_format((float)($currentStock ?? 0), 2, ',', '.') }} {{ $material->unit }}" readonly>
+                                    <input type="text" value="{{ number_format((float)($currentStock ?? $material->stok ?? 0), 2, ',', '.') }} {{ $material->unit }}" readonly>
                                     <small>Stok dihitung dari transaksi barang masuk dan keluar.</small>
                                 </div>
                             </div>

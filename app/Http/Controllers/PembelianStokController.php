@@ -12,19 +12,11 @@ use Illuminate\Validation\ValidationException;
 
 class PembelianStokController extends Controller
 {
-    /**
-     * Menampilkan halaman pembelian dan riwayat transaksi.
-     */
     public function index()
     {
-        $suppliers = DB::table('supplier')
-            ->orderBy('name')
-            ->get();
+        $suppliers = DB::table('supplier')->orderBy('name')->get();
 
-        $purchases = Purchase::with([
-            'supplier',
-            'items.material',
-        ])
+        $purchases = Purchase::with(['supplier', 'items.material'])
             ->latest('purchase_date')
             ->latest('id')
             ->get()
@@ -46,18 +38,10 @@ class PembelianStokController extends Controller
         ));
     }
 
-    /**
-     * Menampilkan halaman form tambah pembelian.
-     */
     public function create()
     {
         $prices = DB::table('material_price')
-            ->join(
-                'materials',
-                'material_price.material_id',
-                '=',
-                'materials.id'
-            )
+            ->join('materials', 'material_price.material_id', '=', 'materials.id')
             ->select(
                 'material_price.*',
                 'materials.name as material_name',
@@ -67,51 +51,14 @@ class PembelianStokController extends Controller
             ->orderBy('materials.name')
             ->get();
 
-        $materials = DB::table('materials')
-            ->orderBy('name')
-            ->get();
+        $materials = DB::table('materials')->orderBy('name')->get();
+        $suppliers = DB::table('supplier')->orderBy('name')->get();
 
-        $suppliers = DB::table('supplier')
-            ->orderBy('name')
-            ->get();
-
-        return view('pembelianstok.create', compact(
-            'prices',
-            'materials',
-            'suppliers'
-        ));
+        return view('pembelianstok.create', compact('prices', 'materials', 'suppliers'));
     }
 
-    /**
-     * Menyimpan pembelian baru beserta barangnya.
-     */
-    public function store(Request $request)
+    private function resolveAndValidateItems(array $items, $shipping): array
     {
-        $data = $request->validate([
-            'purchase_date'       => ['required', 'date'],
-            'invoice_number'      => ['nullable', 'string', 'max:100'],
-            'supplier_id'         => ['required', 'integer', 'exists:supplier,id'],
-            'project_name'        => ['nullable', 'string', 'max:150'],
-            'shipping_cost'       => ['nullable', 'numeric', 'min:0'],
-            'status'              => ['nullable', 'string', 'max:30'],
-            'notes'               => ['nullable', 'string'],
-            'items'               => ['required', 'array', 'min:1'],
-            'items.*.source'      => ['nullable', 'in:master,manual'],
-            'items.*.price_mode'  => ['nullable', 'in:master,manual'],
-            'items.*.price_id'    => ['nullable', 'integer', 'exists:material_price,id'],
-            'items.*.material_id' => ['nullable', 'integer', 'exists:materials,id'],
-            'items.*.price'       => ['nullable', 'numeric', 'min:0'],
-            'items.*.quantity'    => ['required', 'numeric', 'gt:0'],
-            'items.*.unit'        => ['nullable', 'string', 'max:50'],
-        ]);
-
-        if (!Auth::check()) {
-            abort(403, 'Silakan login terlebih dahulu.');
-        }
-
-        $items = $data['items'];
-        $shipping = (float) ($data['shipping_cost'] ?? 0);
-
         $masterPrices = DB::table('material_price')
             ->whereIn('id', collect($items)->pluck('price_id')->filter()->unique())
             ->get()
@@ -139,13 +86,11 @@ class PembelianStokController extends Controller
 
             if ($source === 'master') {
                 $masterPrice = $masterPrices->get($item['price_id'] ?? null);
-
                 if (!$masterPrice) {
                     throw ValidationException::withMessages([
                         "items.$index.price_id" => 'Master harga tidak ditemukan.',
                     ]);
                 }
-
                 $materialId = (int) $masterPrice->material_id;
                 $unitPrice = (float) $masterPrice->price;
             } else {
@@ -158,7 +103,6 @@ class PembelianStokController extends Controller
                         "items.$index.material_id" => 'Pilih material yang sudah terdaftar.',
                     ]);
                 }
-
                 $unitPrice = (float) ($item['price'] ?? 0);
             }
 
@@ -181,7 +125,69 @@ class PembelianStokController extends Controller
         }
 
         $goodsTotal = round($goodsTotal, 2);
-        $grandTotal = round($goodsTotal + $shipping, 2);
+        $grandTotal = round($goodsTotal + (float) $shipping, 2);
+
+        return [$resolvedItems, $totalQuantity, $goodsTotal, $grandTotal];
+    }
+
+    private function syncMaterialsStock(iterable $materialIds): void
+    {
+        $ids = collect($materialIds)->filter()->unique()->values();
+        if ($ids->isEmpty()) {
+            return;
+        }
+
+        $netMap = DB::table('inventory_transactions')
+            ->whereIn('material_id', $ids)
+            ->select('material_id')
+            ->selectRaw("
+                SUM(
+                    CASE
+                        WHEN type = 'in' THEN quantity
+                        WHEN type = 'out' THEN -quantity
+                        ELSE 0
+                    END
+                ) AS net_stock
+            ")
+            ->groupBy('material_id')
+            ->pluck('net_stock', 'material_id');
+
+        foreach ($ids as $id) {
+            DB::table('materials')
+                ->where('id', $id)
+                ->update([
+                    'stok' => (float) ($netMap->get($id) ?? 0),
+                    'updated_at' => now(),
+                ]);
+        }
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'purchase_date'       => ['required', 'date'],
+            'invoice_number'      => ['nullable', 'string', 'max:100'],
+            'supplier_id'         => ['required', 'integer', 'exists:supplier,id'],
+            'project_name'        => ['nullable', 'string', 'max:150'],
+            'shipping_cost'       => ['nullable', 'numeric', 'min:0'],
+            'status'              => ['nullable', 'string', 'max:30'],
+            'notes'               => ['nullable', 'string'],
+            'items'               => ['required', 'array', 'min:1'],
+            'items.*.source'      => ['nullable', 'in:master,manual'],
+            'items.*.price_mode'  => ['nullable', 'in:master,manual'],
+            'items.*.price_id'    => ['nullable', 'integer', 'exists:material_price,id'],
+            'items.*.material_id' => ['nullable', 'integer', 'exists:materials,id'],
+            'items.*.price'       => ['nullable', 'numeric', 'min:0'],
+            'items.*.quantity'    => ['required', 'numeric', 'gt:0'],
+            'items.*.unit'        => ['nullable', 'string', 'max:50'],
+        ]);
+
+        if (!Auth::check()) {
+            abort(403, 'Silakan login terlebih dahulu.');
+        }
+
+        $shipping = (float) ($data['shipping_cost'] ?? 0);
+        [$resolvedItems, $totalQuantity, $goodsTotal, $grandTotal] = $this->resolveAndValidateItems($data['items'], $shipping);
 
         $invoice = !empty($data['invoice_number'])
             ? $data['invoice_number']
@@ -245,16 +251,15 @@ class PembelianStokController extends Controller
                     'created_by'       => Auth::id(),
                 ]);
             }
+
+            $this->syncMaterialsStock(collect($resolvedItems)->pluck('material_id'));
         });
 
         return redirect()
             ->route('pembelianstok.index')
-            ->with('success', 'Pembelian berhasil disimpan.');
+            ->with('success', 'Pembelian berhasil disimpan dan stok tersinkron.');
     }
 
-    /**
-     * Menampilkan form edit pembelian.
-     */
     public function edit($id)
     {
         $purchase = Purchase::with('items')->find($id);
@@ -273,20 +278,21 @@ class PembelianStokController extends Controller
                 'materials.code as material_code',
                 'materials.unit as material_unit'
             )
+            ->orderByDesc('material_price.is_reference')
             ->orderByDesc('material_price.price_date')
+            ->orderByDesc('material_price.id')
             ->get();
 
-        $materials = DB::table('materials')
-            ->orderBy('name')
-            ->get();
-
-        $suppliers = DB::table('supplier')
-            ->orderBy('name')
-            ->get();
+        $materials = DB::table('materials')->orderBy('name')->get();
+        $suppliers = DB::table('supplier')->orderBy('name')->get();
 
         $firstItem = $purchase->items->first();
         $masterPrice = $firstItem
-            ? DB::table('material_price')->where('material_id', $firstItem->material_id)->first()
+            ? DB::table('material_price')
+                ->where('material_id', $firstItem->material_id)
+                ->orderByDesc('is_reference')
+                ->orderByDesc('id')
+                ->first()
             : null;
 
         $purchase->price_mode = $masterPrice ? 'master' : 'manual';
@@ -295,17 +301,9 @@ class PembelianStokController extends Controller
         $purchase->shipping_cost = round((float) $purchase->shipping_cost, 0);
         $purchase->notes = $purchase->notes ?? '';
 
-        return view('pembelianstok.edit', compact(
-            'purchase',
-            'prices',
-            'materials',
-            'suppliers'
-        ));
+        return view('pembelianstok.edit', compact('purchase', 'prices', 'materials', 'suppliers'));
     }
 
-    /**
-     * Memperbarui transaksi pembelian.
-     */
     public function update(Request $request, $id)
     {
         $data = $request->validate([
@@ -338,79 +336,10 @@ class PembelianStokController extends Controller
                 ->with('error', 'Transaksi tidak ditemukan.');
         }
 
-        $items = $data['items'];
+        $oldMaterialIds = $purchase->items->pluck('material_id');
         $shipping = (float) ($data['shipping_cost'] ?? 0);
+        [$resolvedItems, $totalQuantity, $goodsTotal, $grandTotal] = $this->resolveAndValidateItems($data['items'], $shipping);
 
-        $masterPrices = DB::table('material_price')
-            ->whereIn('id', collect($items)->pluck('price_id')->filter()->unique())
-            ->get()
-            ->keyBy('id');
-
-        $materialIds = collect($items)
-            ->pluck('material_id')
-            ->filter()
-            ->merge($masterPrices->pluck('material_id')->filter())
-            ->unique();
-
-        $materials = DB::table('materials')
-            ->whereIn('id', $materialIds)
-            ->get()
-            ->keyBy('id');
-
-        $resolvedItems = [];
-        $totalQuantity = 0.0;
-        $goodsTotal = 0.0;
-
-        foreach ($items as $index => $item) {
-            $source = $item['source'] ?? ($item['price_mode'] ?? 'manual');
-            $materialId = null;
-            $unitPrice = 0.0;
-
-            if ($source === 'master') {
-                $masterPrice = $masterPrices->get($item['price_id'] ?? null);
-
-                if (!$masterPrice) {
-                    throw ValidationException::withMessages([
-                        "items.$index.price_id" => 'Master harga tidak ditemukan.',
-                    ]);
-                }
-
-                $materialId = (int) $masterPrice->material_id;
-                $unitPrice = (float) $masterPrice->price;
-            } else {
-                $materialId = isset($item['material_id']) && $item['material_id'] !== ''
-                    ? (int) $item['material_id']
-                    : null;
-
-                if (!$materialId) {
-                    throw ValidationException::withMessages([
-                        "items.$index.material_id" => 'Pilih material yang sudah terdaftar.',
-                    ]);
-                }
-
-                $unitPrice = (float) ($item['price'] ?? 0);
-            }
-
-            $material = $materials->get($materialId);
-            $quantity = (float) $item['quantity'];
-            $subtotal = round($unitPrice * $quantity, 2);
-            $unit = !empty($item['unit']) ? $item['unit'] : ($material->unit ?? '');
-
-            $totalQuantity += $quantity;
-            $goodsTotal += $subtotal;
-
-            $resolvedItems[] = [
-                'material_id'   => $materialId,
-                'material_name' => $material->name ?? ('Material #' . $materialId),
-                'unit'          => $unit,
-                'quantity'      => $quantity,
-                'unit_price'    => $unitPrice,
-                'subtotal'      => $subtotal,
-            ];
-        }
-
-        $goodsTotal = round($goodsTotal, 2);
-        $grandTotal = round($goodsTotal + $shipping, 2);
         $invoice = !empty($data['invoice_number'])
             ? $data['invoice_number']
             : $purchase->invoice_number;
@@ -423,7 +352,8 @@ class PembelianStokController extends Controller
             $totalQuantity,
             $goodsTotal,
             $grandTotal,
-            $invoice
+            $invoice,
+            $oldMaterialIds
         ) {
             $purchase->update([
                 'purchase_date'  => $data['purchase_date'],
@@ -476,40 +406,38 @@ class PembelianStokController extends Controller
                     'created_by'       => Auth::id(),
                 ]);
             }
+
+            $allAffectedIds = $oldMaterialIds->merge(collect($resolvedItems)->pluck('material_id'));
+            $this->syncMaterialsStock($allAffectedIds);
         });
 
         return redirect()
             ->route('pembelianstok.index')
-            ->with('success', 'Transaksi pembelian berhasil diperbarui.');
+            ->with('success', 'Transaksi pembelian berhasil diperbarui dan stok tersinkron.');
     }
 
-    /**
-     * Menghapus transaksi pembelian.
-     */
     public function destroy($id)
     {
-        $purchase = Purchase::find($id);
+        $purchase = Purchase::with('items')->find($id);
 
         if (!$purchase) {
             return redirect()
                 ->route('pembelianstok.index')
-                ->with(
-                    'error',
-                    'Transaksi pembelian tidak ditemukan.'
-                );
+                ->with('error', 'Transaksi pembelian tidak ditemukan.');
         }
 
-        DB::transaction(function () use ($purchase) {
+        $affectedIds = $purchase->items->pluck('material_id');
+
+        DB::transaction(function () use ($purchase, $affectedIds) {
             DB::table('inventory_transactions')->where('purchase_id', $purchase->id)->delete();
             PurchaseItem::where('purchase_id', $purchase->id)->delete();
             $purchase->delete();
+
+            $this->syncMaterialsStock($affectedIds);
         });
 
         return redirect()
             ->route('pembelianstok.index')
-            ->with(
-                'success',
-                'Transaksi pembelian berhasil dihapus.'
-            );
+            ->with('success', 'Transaksi pembelian berhasil dihapus dan stok tersinkron.');
     }
 }

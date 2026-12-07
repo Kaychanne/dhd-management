@@ -1,18 +1,14 @@
 <!DOCTYPE html>
 <html lang="id">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>DHD Interior - Inventori & Stok</title>
-
+    <title>DHD Interior - Dashboard Inventori & Stok</title>
     @vite(['resources/css/inventori.css'])
-
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
-
 <body>
+
 {{-- SIDEBAR --}}
 <aside class="sidebar">
     <div class="sidebar-brand">
@@ -24,10 +20,9 @@
     </div>
 
     <nav class="sidebar-menu">
-        {{-- INVENTORI & STOK (MENU GROUP) --}}
         <div class="menu-group">
             <a href="{{ route('inventori.index') }}"
-               class="menu-item menu-toggle active{{ request()->routeIs('masterharga.*', 'supplier.*') ? 'active' : '' }}">
+               class="menu-item menu-toggle active">
                 <i data-lucide="package"></i>
                 <span>Inventori & Stok</span>
                 <i data-lucide="chevron-up" class="arrow"></i>
@@ -44,7 +39,7 @@
                 </a>
                 <a href="{{ route('pembelianstok.index') }}"
                    class="{{ request()->routeIs('pembelianstok.*') ? 'active' : '' }}">
-                    Pembelian & stok
+                    Pembelian & Stok
                 </a>
                 <a href="{{ route('stokgudang.index') }}"
                    class="{{ request()->routeIs('stokgudang.*') ? 'active' : '' }}">
@@ -53,19 +48,15 @@
             </div>
         </div>
 
-        <a href="{{ route('laporan.index') }}" class="menu-item">
+        <a href="{{ Route::has('laporan.index') ? route('laporan.index') : '#' }}" class="menu-item">
             <i data-lucide="file-text"></i>
             <span>Laporan</span>
         </a>
     </nav>
 
-    {{-- SIDEBAR FOOTER --}}
     <div class="sidebar-footer">
         <div class="orange-line"></div>
-        <p>
-            DHD Interior<br>
-            Management System
-        </p>
+        <p>DHD Interior<br>Management System</p>
 
         <div class="footer-actions">
             <button type="button" class="theme-button" onclick="changeTheme()">
@@ -91,15 +82,15 @@
     <header class="topbar">
         <div class="search-box">
             <i data-lucide="search"></i>
-            <input type="text" placeholder="Cari proyek, barang, supplier atau transaksi...">
+            <input type="text" id="globalSearch" placeholder="Cari proyek, barang keluar, atau keterangan..." oninput="filterOutgoing()">
         </div>
 
         <div class="topbar-right">
             <div class="date-info">
                 <i data-lucide="calendar-days"></i>
                 <div>
-                    <strong id="currentDate">Thursday, 08 October 2026</strong>
-                    <span id="currentTime">13:06 WIB</span>
+                    <strong id="currentDate"></strong>
+                    <span id="currentTime"></span>
                 </div>
             </div>
 
@@ -109,110 +100,71 @@
             </button>
 
             <div class="admin-profile">
-                <div class="admin-avatar">ST</div>
-                <span>Steven</span>
+                <div class="admin-avatar">{{ strtoupper(substr(auth()->user()->name ?? 'ST', 0, 2)) }}</div>
+                <span>{{ auth()->user()->name ?? 'Steven' }}</span>
                 <i data-lucide="chevron-down"></i>
             </div>
         </div>
     </header>
 
-    {{-- INVENTORY SECTION --}}
+    {{-- CONTENT --}}
     <section class="content">
         <div class="inventory-page">
 
-            {{-- HEADER INVENTORY --}}
+            {{-- HEADER --}}
             <div class="inventory-header">
                 <div class="inventory-title">
                     <h1>
-                        <i data-lucide="package"></i> Inventori & Stok
+                        <i data-lucide="layout-dashboard"></i> Dashboard Inventori & Stok
                     </h1>
-                    <p>Kelola seluruh data material, stok, supplier, dan pergerakan barang.</p>
+                    <p>Ringkasan kondisi gudang dan riwayat pemakaian barang keluar untuk proyek.</p>
                 </div>
 
-                {{-- FILTER BAR ATAS --}}
-                <div class="inventory-filters">
-                    <div class="filter-group">
-                        <div class="select-box">
-                            <i data-lucide="map-pin"></i>
-                            <select name="gudang_id">
-                                <option value="">Semua Gudang</option>
-                                @foreach($gudangs ?? [] as $gudang)
-                                    <option value="{{ $gudang->id }}">{{ $gudang->nama }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div class="select-box">
-                            <i data-lucide="folder"></i>
-                            <select name="proyek_id">
-                                <option value="">Semua Proyek</option>
-                                @foreach($proyeks ?? [] as $proyek)
-                                    <option value="{{ $proyek->id }}">{{ $proyek->nama }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div class="select-box">
-                            <select name="category_id">
-                                <option value="">Semua Kategori</option>
-                                @foreach(collect($categories ?? [])->unique('name') as $category)
-                                    <option value="{{ $category->id }}">{{ $category->name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div class="select-box">
-                            <i data-lucide="calendar"></i>
-                            <input type="month" value="{{ request('periode', now()->format('Y-m')) }}">
-                        </div>
-                    </div>
+                <div class="action-buttons" style="display:flex; gap:10px; flex-wrap:wrap;">
+                    <a href="{{ route('pembelianstok.create') }}" class="btn btn-outline">
+                        <i data-lucide="shopping-cart"></i> Catat Pembelian
+                    </a>
+                    <a href="{{ route('stokgudang.index') }}" class="btn btn-primary">
+                        <i data-lucide="warehouse"></i> Kelola Stok Gudang
+                    </a>
                 </div>
             </div>
 
             {{-- STATISTIC CARDS --}}
             <div class="stats-grid">
                 <div class="stat-card">
-                    <div class="stat-icon purple"><i data-lucide="image"></i></div>
+                    <div class="stat-icon purple"><i data-lucide="layers"></i></div>
                     <div class="stat-details">
-                        <span class="stat-label">Total Material</span>
-                        <h3 class="stat-value">{{ number_format(count($materials ?? []), 0, ',', '.') }}</h3>
-                        <span class="stat-trend positive"><i data-lucide="arrow-up-right"></i> 12% dari bulan lalu</span>
+                        <span class="stat-label">Total Jenis Material</span>
+                        <h3 class="stat-value">{{ number_format($totalMaterials ?? 0, 0, ',', '.') }}</h3>
+                        <span class="stat-subtext">Terdaftar di gudang</span>
                     </div>
                 </div>
 
                 <div class="stat-card">
                     <div class="stat-icon blue"><i data-lucide="archive"></i></div>
                     <div class="stat-details">
-                        <span class="stat-label">Total Stok</span>
-                        <h3 class="stat-value">{{ number_format($totalStok, 0, ',', '.') }}</h3>
-                        <span class="stat-trend positive"><i data-lucide="arrow-up-right"></i> 8% dari bulan lalu</span>
+                        <span class="stat-label">Total Stok Tersedia</span>
+                        <h3 class="stat-value">{{ number_format($totalStok ?? 0, 2, ',', '.') }}</h3>
+                        <span class="stat-subtext">Akumulasi seluruh unit</span>
                     </div>
                 </div>
 
                 <div class="stat-card">
-                    <div class="stat-icon green"><i data-lucide="box"></i></div>
+                    <div class="stat-icon green"><i data-lucide="wallet"></i></div>
                     <div class="stat-details">
-                        <span class="stat-label">Nilai Persediaan</span>
-                        <h3 class="stat-value">Rp {{ number_format($nilaiPersediaan, 0, ',', '.') }}</h3>
-                        <span class="stat-trend positive"><i data-lucide="arrow-up-right"></i> 6% dari bulan lalu</span>
+                        <span class="stat-label">Estimasi Nilai Persediaan</span>
+                        <h3 class="stat-value">Rp {{ number_format($nilaiPersediaan ?? 0, 0, ',', '.') }}</h3>
+                        <span class="stat-subtext">Berdasarkan harga acuan</span>
                     </div>
                 </div>
 
                 <div class="stat-card">
-                    <div class="stat-icon warning"><i data-lucide="alert-triangle"></i></div>
+                    <div class="stat-icon danger"><i data-lucide="alert-triangle"></i></div>
                     <div class="stat-details">
-                        <span class="stat-label">Stok Menipis</span>
-                        <h3 class="stat-value">{{ number_format($stokMenipisCount ?? $stokHabisCount, 0, ',', '.') }}</h3>
-                        <span class="stat-subtext warning">Perlu perhatian</span>
-                    </div>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-icon danger"><i data-lucide="package-x"></i></div>
-                    <div class="stat-details">
-                        <span class="stat-label">Stok Habis</span>
-                        <h3 class="stat-value">{{ number_format($stokHabisCount, 0, ',', '.') }}</h3>
-                        <span class="stat-subtext danger">Segera restock</span>
+                        <span class="stat-label">Stok Menipis / Habis</span>
+                        <h3 class="stat-value">{{ number_format(($stokMenipisCount ?? 0) + ($stokHabisCount ?? 0), 0, ',', '.') }}</h3>
+                        <span class="stat-subtext danger">{{ $stokHabisCount ?? 0 }} habis, {{ $stokMenipisCount ?? 0 }} menipis</span>
                     </div>
                 </div>
 
@@ -220,234 +172,164 @@
                     <div class="stat-icon teal"><i data-lucide="arrow-down-left"></i></div>
                     <div class="stat-details">
                         <span class="stat-label">Barang Masuk (Bln Ini)</span>
-                        <h3 class="stat-value">{{ number_format($barangMasukCount ?? 1240, 0, ',', '.') }}</h3>
-                        <span class="stat-trend positive"><i data-lucide="arrow-up-right"></i> 15% dari bulan lalu</span>
+                        <h3 class="stat-value">{{ number_format($barangMasukCount ?? 0, 2, ',', '.') }}</h3>
+                        <span class="stat-subtext">Unit masuk bulan ini</span>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon warning"><i data-lucide="arrow-up-right"></i></div>
+                    <div class="stat-details">
+                        <span class="stat-label">Barang Keluar (Bln Ini)</span>
+                        <h3 class="stat-value">{{ number_format($barangKeluarCount ?? 0, 2, ',', '.') }}</h3>
+                        <span class="stat-subtext">Unit terpakai bulan ini</span>
                     </div>
                 </div>
             </div>
 
-            {{-- TABLE CARD CONTAINER --}}
-            <div class="table-card">
-
+            {{-- TABEL RIWAYAT BARANG KELUAR (PEMAKAIAN PROYEK) --}}
+            <div class="table-card" style="margin-bottom: 24px;">
                 <div class="table-header-action">
                     <div class="table-title">
-                        <i data-lucide="layout-grid"></i>
-                        <h2>Daftar Material</h2>
-                    </div>
-                    <div class="action-buttons">
-                        <a href="{{ url('/materials/create') }}" class="btn btn-primary">
-                            <i data-lucide="plus"></i>
-                            Tambah Material
-                        </a>
-                        <button type="button" class="btn btn-outline">
-                            <i data-lucide="download"></i>
-                            Import
-                        </button>
-                        <a href="{{ Route::has('materials.export') ? route('materials.export') : '#' }}" class="btn btn-outline">
-                            <i data-lucide="upload"></i>
-                            Export
-                        </a>
-                    </div>
-                </div>
-
-                {{-- CATEGORY TABS --}}
-                <div class="table-toolbar">
-                    <div class="category-tabs">
-                        <button type="button" class="tab-btn active" onclick="filterByCategory('', this)">
-                            Semua
-                        </button>
-                        @foreach(collect($categories ?? [])->unique('name') as $category)
-                            <button type="button" class="tab-btn" onclick="filterByCategory('{{ $category->id }}', this)">
-                                {{ $category->name }}
-                            </button>
-                        @endforeach
-                    </div>
-
-                    <div class="search-filter-wrapper">
-                        <div class="search-input">
-                            <i data-lucide="search"></i>
-                            <input
-                                type="text"
-                                id="searchInput"
-                                name="search"
-                                value="{{ request('search') }}"
-                                placeholder="Cari material..."
-                                oninput="filterMaterials()"
-                            >
+                        <i data-lucide="clipboard-list"></i>
+                        <div>
+                            <h2 style="margin:0;">Riwayat Barang Keluar & Pemakaian Proyek</h2>
+                            <small style="color:#64748b;">Catatan barang keluar dari Stok Gudang beserta proyek / tujuan pemakaiannya.</small>
                         </div>
-                        <button type="button" class="btn-icon">
-                            <i data-lucide="sliders-horizontal"></i>
-                        </button>
+                    </div>
+
+                    <form method="GET" action="{{ route('inventori.index') }}" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                        <input type="month"
+                               name="periode"
+                               value="{{ request('periode') }}"
+                               onchange="this.form.submit()"
+                               style="padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;">
+                        @if(request('periode'))
+                            <a href="{{ route('inventori.index') }}" class="btn btn-outline">Semua Bulan</a>
+                        @endif
+                    </form>
+                </div>
+
+                <div class="table-toolbar">
+                    <div class="search-input" style="max-width: 360px; width:100%;">
+                        <i data-lucide="search"></i>
+                        <input type="text"
+                               id="outgoingSearch"
+                               placeholder="Cari nama proyek, kode, atau material..."
+                               oninput="filterOutgoing()">
                     </div>
                 </div>
 
-                {{-- DATA TABLE --}}
                 <div class="table-responsive">
-                    <table class="data-table">
+                    <table class="data-table" id="outgoingTable">
                         <thead>
                             <tr>
-                                <th><input type="checkbox" id="selectAll"></th>
+                                <th>No</th>
+                                <th>Tanggal Keluar</th>
+                                <th>No. Referensi</th>
                                 <th>Kode</th>
                                 <th>Nama Material</th>
-                                <th>Kategori</th>
-                                <th>Brand</th>
-                                <th>Warna / Spesifikasi</th>
-                                <th>Satuan <i data-lucide="arrow-down-up"></i></th>
-                                <th>Stok</th>
-                                <th>Min. Stok</th>
-                                <th>Harga Acuan</th>
-                                <th>Status</th>
-                                <th>Aksi</th>
+                                <th>Kelompok Gudang</th>
+                                <th>Jumlah Keluar</th>
+                                <th>Proyek / Keterangan</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse($materials ?? [] as $item)
-                                <tr data-category="{{ $item->category_id }}">
-                                    <td><input type="checkbox" name="selected_items[]" value="{{ $item->id }}"></td>
-                                    <td>{{ $item->code }}</td>
+                            @forelse($outgoingTransactions ?? [] as $index => $out)
+                                <tr>
+                                    <td>{{ $index + 1 }}</td>
+                                    <td>{{ \Carbon\Carbon::parse($out->transaction_date)->translatedFormat('d M Y') }}</td>
+                                    <td><strong>{{ $out->reference_number }}</strong></td>
+                                    <td>{{ $out->material_code }}</td>
+                                    <td>{{ $out->material_name }}</td>
+                                    <td>{{ $out->warehouse_name ?? '-' }}</td>
                                     <td>
-                                        <div class="material-name">
-                                            <img src="{{ $item->image ? asset('storage/' . $item->image) : 'https://via.placeholder.com/40' }}"
-                                                 alt="{{ $item->name }}"
-                                                 class="item-thumb"
-                                                 onerror="this.src='https://via.placeholder.com/40'">
-                                            <span>{{ $item->name }}</span>
-                                        </div>
+                                        <span class="badge badge-warning">
+                                            -{{ number_format((float) $out->quantity, 2, ',', '.') }} {{ $out->material_unit }}
+                                        </span>
                                     </td>
-                                    <td>{{ $item->category->name ?? '-' }}</td>
-                                    <td>{{ $item->brand->name ?? '-' }}</td>
-                                    <td>{{ $item->specification ?? '-' }}</td>
-                                    <td>{{ $item->unit ?? '-' }}</td>
-                                    <td>{{ $item->stok ?? 0 }}</td>
-                                    <td>{{ $item->minimum_stock ?? 0 }}</td>
-                                    <td>Rp {{ number_format($item->harga_acuan ?? 0, 0, ',', '.') }}</td>
-                                    <td>
-                                        @php
-                                            $stok = $item->stok ?? 0;
-                                            $minStok = $item->minimum_stock ?? 0;
-                                        @endphp
-                                        @if($stok > $minStok)
-                                            <span class="badge badge-success">Aman</span>
-                                        @elseif($stok > 0 && $stok <= $minStok)
-                                            <span class="badge badge-warning">Menipis</span>
-                                        @else
-                                            <span class="badge badge-danger">Kritis</span>
-                                        @endif
-                                    </td>
-
-                                    {{-- AKSI DROPDOWN MENU (3 TITIK) --}}
-                                    <td>
-                                        <div class="action-dropdown">
-                                            <button type="button" class="btn-action" onclick="toggleDropdown(event, 'dropdown-{{ $item->id }}')">
-                                                <i data-lucide="more-horizontal"></i>
-                                            </button>
-
-                                            <div id="dropdown-{{ $item->id }}" class="dropdown-menu-action">
-                                                <a href="{{ Route::has('materials.edit') ? route('materials.edit', $item->id) : url('/materials/' . $item->id . '/edit') }}" class="dropdown-item-action">
-                                                    <i data-lucide="edit-3"></i> Edit
-                                                </a>
-
-                                                <form action="{{ Route::has('materials.destroy') ? route('materials.destroy', $item->id) : url('/materials/' . $item->id) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus material ini?')">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="dropdown-item-action delete">
-                                                        <i data-lucide="trash-2"></i> Hapus
-                                                    </button>
-                                                </form>
-                                            </div>
-                                        </div>
-                                    </td>
+                                    <td>{{ $out->notes ?: '-' }}</td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="12" class="text-center py-4" style="text-align: center;">Belum ada data material.</td>
+                                    <td colspan="8" style="text-align:center; padding:24px; color:#64748b;">
+                                        Belum ada riwayat barang keluar{{ request('periode') ? ' pada periode ini' : '' }}.
+                                    </td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
+            </div>
 
-                {{-- PAGINATION --}}
-                <div class="table-pagination">
-                    @if(isset($materials) && method_exists($materials, 'links'))
-                        {{ $materials->links() }}
-                    @else
-                        <span class="pagination-info">Menampilkan 1 - {{ count($materials ?? []) }} dari {{ count($materials ?? []) }} material</span>
-                        <div class="pagination-controls">
-                            <button type="button" class="page-nav" disabled><i data-lucide="chevron-left"></i></button>
-                            <button type="button" class="page-num active">1</button>
-                            <button type="button" class="page-nav" disabled><i data-lucide="chevron-right"></i></button>
+            {{-- TABEL PERINGATAN STOK MENIPIS / HABIS --}}
+            <div class="table-card">
+                <div class="table-header-action">
+                    <div class="table-title">
+                        <i data-lucide="alert-circle"></i>
+                        <div>
+                            <h2 style="margin:0;">Material Perlu Restock (Menipis / Habis)</h2>
+                            <small style="color:#64748b;">Daftar barang yang stok tersedianya sudah menyentuh atau di bawah minimum stok.</small>
                         </div>
-                    @endif
+                    </div>
                 </div>
 
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Kode</th>
+                                <th>Nama Material</th>
+                                <th>Kategori</th>
+                                <th>Stok Tersedia</th>
+                                <th>Min. Stok</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($criticalMaterials ?? [] as $item)
+                                <tr>
+                                    <td>{{ $item->code }}</td>
+                                    <td>{{ $item->name }}</td>
+                                    <td>{{ $item->category_name ?? '-' }}</td>
+                                    <td><strong>{{ number_format((float) $item->actual_stock, 2, ',', '.') }} {{ $item->unit }}</strong></td>
+                                    <td>{{ number_format((float) $item->minimum_stock, 2, ',', '.') }} {{ $item->unit }}</td>
+                                    <td>
+                                        @if((float) $item->actual_stock <= 0)
+                                            <span class="badge badge-danger">Habis</span>
+                                        @else
+                                            <span class="badge badge-warning">Menipis</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="6" style="text-align:center; padding:20px; color:#64748b;">
+                                        Semua stok material dalam kondisi aman.
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
         </div>
     </section>
-
 </main>
 
 <script>
     lucide.createIcons();
 
-    function toggleDropdown(event, dropdownId) {
-        event.stopPropagation();
-        const allDropdowns = document.querySelectorAll('.dropdown-menu-action');
-        allDropdowns.forEach(dropdown => {
-            if (dropdown.id !== dropdownId) {
-                dropdown.classList.remove('show');
-            }
+    function filterOutgoing() {
+        const q1 = (document.getElementById('outgoingSearch')?.value || '').toLowerCase().trim();
+        const q2 = (document.getElementById('globalSearch')?.value || '').toLowerCase().trim();
+        const filterText = q1 || q2;
+
+        document.querySelectorAll('#outgoingTable tbody tr').forEach(row => {
+            if (row.cells.length === 1) return;
+            row.style.display = row.textContent.toLowerCase().includes(filterText) ? '' : 'none';
         });
-        const targetDropdown = document.getElementById(dropdownId);
-        if (targetDropdown) {
-            targetDropdown.classList.toggle('show');
-        }
-    }
-
-    window.addEventListener('click', function() {
-        const allDropdowns = document.querySelectorAll('.dropdown-menu-action');
-        allDropdowns.forEach(dropdown => {
-            dropdown.classList.remove('show');
-        });
-    });
-
-    let activeCategoryId = '';
-
-    function filterMaterials() {
-        const searchInput = document.getElementById('searchInput');
-        const filterText = searchInput ? searchInput.value.toLowerCase().trim() : '';
-        const tableBody = document.querySelector('.data-table tbody');
-
-        if (!tableBody) return;
-        const rows = tableBody.getElementsByTagName('tr');
-
-        for (let i = 0; i < rows.length; i++) {
-            const row = rows[i];
-            if (row.cells.length === 1) continue;
-
-            const rowCategory = row.getAttribute('data-category') || '';
-            const rowText = (row.textContent || row.innerText).toLowerCase();
-
-            const matchesSearch = rowText.includes(filterText);
-            const matchesCategory = (activeCategoryId === '' || rowCategory === activeCategoryId);
-
-            if (matchesSearch && matchesCategory) {
-                row.style.display = '';
-            } else {
-                row.style.display = 'none';
-            }
-        }
-    }
-
-    function filterByCategory(categoryId, element) {
-        activeCategoryId = categoryId.toString();
-
-        const tabs = document.querySelectorAll('.category-tabs .tab-btn');
-        tabs.forEach(tab => tab.classList.remove('active'));
-        if (element) element.classList.add('active');
-
-        filterMaterials();
     }
 
     function changeTheme() {
@@ -459,29 +341,25 @@
         if (localStorage.getItem('dhd-theme') === 'pink') {
             document.body.classList.add('pink-theme');
         }
+        updateDateTime();
+        setInterval(updateDateTime, 1000);
     });
 
     function updateDateTime() {
         const now = new Date();
-        const dateElement = document.getElementById('currentDate');
-        const timeElement = document.getElementById('currentTime');
-
-        if (dateElement) {
-            dateElement.textContent = now.toLocaleDateString('en-US', {
+        const dateEl = document.getElementById('currentDate');
+        const timeEl = document.getElementById('currentTime');
+        if (dateEl) {
+            dateEl.textContent = now.toLocaleDateString('id-ID', {
                 weekday: 'long', day: '2-digit', month: 'long', year: 'numeric'
             });
         }
-
-        if (timeElement) {
-            timeElement.textContent = now.toLocaleTimeString('id-ID', {
+        if (timeEl) {
+            timeEl.textContent = now.toLocaleTimeString('id-ID', {
                 hour: '2-digit', minute: '2-digit'
             }) + ' WIB';
         }
     }
-
-    updateDateTime();
-    setInterval(updateDateTime, 1000);
 </script>
-
 </body>
 </html>

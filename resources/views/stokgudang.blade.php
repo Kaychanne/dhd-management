@@ -126,6 +126,13 @@
                         serta persediaan di gudang.
                     </p>
                 </div>
+                <div style="display:flex; gap:10px; align-items:center;">
+    <button type="button"
+            class="btn btn-outline"
+            onclick="openBarangKeluarModal()">
+        <i data-lucide="arrow-up-right"></i>
+        Barang Keluar
+    </button>
 
                 <a href="{{ route('stokgudang.create') }}"
                    class="btn btn-primary"
@@ -454,7 +461,12 @@
                                                     <i data-lucide="edit-3"></i>
                                                     Edit
                                                 </a>
-
+                                                    <button type="button"
+                                                        class="dropdown-item-action"
+                                                        onclick="openBarangKeluarModal({{ $stock->id }}, {{ (float) $stock->stock }}, '{{ addslashes($stock->unit) }}')">
+                                                    <i data-lucide="arrow-up-right"></i>
+                                                    Catat Keluar
+                                                </button>
                                                 <form action="{{ route('stokgudang.destroy', $stock->id) }}"
                                                     method="POST"
                                                     onsubmit="return confirm('Yakin ingin menghapus barang ini?')">
@@ -614,6 +626,132 @@ function deleteStock(id) {
 }
 
 </script>
+{{-- MODAL BARANG KELUAR --}}
+<div id="barangKeluarModal"
+     style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.45); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; width:100%; max-width:480px; border-radius:14px; padding:22px; box-shadow:0 20px 40px rgba(0,0,0,0.18);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <div>
+                <h3 style="margin:0; font-size:18px;">Catat Barang Keluar</h3>
+                <small style="color:#64748b;">Otomatis menambah Stok Keluar &amp; mengurangi Stok Tersedia.</small>
+            </div>
+            <button type="button"
+                    onclick="closeBarangKeluarModal()"
+                    style="background:none; border:none; font-size:20px; cursor:pointer; color:#64748b;">&times;</button>
+        </div>
 
+        <form action="{{ route('stokgudang.out') }}" method="POST">
+            @csrf
+
+            <div style="margin-bottom:12px;">
+                <label for="keluar_material_id" style="display:block; font-weight:600; margin-bottom:5px;">Material <span style="color:#dc2626;">*</span></label>
+                <select name="material_id"
+                        id="keluar_material_id"
+                        required
+                        onchange="updateKeluarInfo()"
+                        style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px;">
+                    <option value="">-- Pilih Material --</option>
+                    @foreach($stocks as $item)
+                        <option value="{{ $item->id }}"
+                                data-stock="{{ (float) $item->stock }}"
+                                data-unit="{{ $item->unit }}"
+                                @selected(old('material_id') == $item->id)>
+                            {{ $item->code }} - {{ $item->name }} (Stok: {{ number_format((float) $item->stock, 2, ',', '.') }} {{ $item->unit }})
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+                <div>
+                    <label for="keluar_quantity" style="display:block; font-weight:600; margin-bottom:5px;">Jumlah Keluar <span style="color:#dc2626;">*</span></label>
+                    <input type="number"
+                           name="quantity"
+                           id="keluar_quantity"
+                           min="0.01"
+                           step="0.01"
+                           required
+                           value="{{ old('quantity') }}"
+                           placeholder="0.00"
+                           style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px;">
+                    <small id="keluar_stock_hint" style="color:#64748b; display:block; margin-top:4px;">Stok tersedia: -</small>
+                </div>
+
+                <div>
+                    <label for="keluar_date" style="display:block; font-weight:600; margin-bottom:5px;">Tanggal Keluar <span style="color:#dc2626;">*</span></label>
+                    <input type="date"
+                           name="transaction_date"
+                           id="keluar_date"
+                           required
+                           value="{{ old('transaction_date', now()->toDateString()) }}"
+                           style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px;">
+                </div>
+            </div>
+
+            <div style="margin-bottom:16px;">
+                <label for="keluar_notes" style="display:block; font-weight:600; margin-bottom:5px;">Keterangan / Proyek</label>
+                <textarea name="notes"
+                          id="keluar_notes"
+                          rows="2"
+                          placeholder="Contoh: Digunakan untuk proyek interior..."
+                          style="width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:8px;">{{ old('notes') }}</textarea>
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; gap:8px;">
+                <button type="button"
+                        onclick="closeBarangKeluarModal()"
+                        class="btn btn-outline">Batal</button>
+                <button type="submit"
+                        class="btn btn-primary">Simpan Barang Keluar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openBarangKeluarModal(materialId = '', stock = null, unit = '') {
+    const modal = document.getElementById('barangKeluarModal');
+    const select = document.getElementById('keluar_material_id');
+    if (!modal || !select) return;
+
+    if (materialId) {
+        select.value = String(materialId);
+    }
+    updateKeluarInfo();
+
+    modal.style.display = 'flex';
+    document.querySelectorAll('.dropdown-menu-action').forEach(menu => menu.classList.remove('show'));
+}
+
+function closeBarangKeluarModal() {
+    const modal = document.getElementById('barangKeluarModal');
+    if (modal) modal.style.display = 'none';
+}
+
+function updateKeluarInfo() {
+    const select = document.getElementById('keluar_material_id');
+    const hint = document.getElementById('keluar_stock_hint');
+    const qtyInput = document.getElementById('keluar_quantity');
+    if (!select || !hint) return;
+
+    const opt = select.options[select.selectedIndex];
+    if (!opt || !opt.value) {
+        hint.textContent = 'Stok tersedia: -';
+        if (qtyInput) qtyInput.removeAttribute('max');
+        return;
+    }
+
+    const stock = parseFloat(opt.dataset.stock || 0);
+    const unit = opt.dataset.unit || '';
+    hint.textContent = `Stok tersedia: ${stock.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${unit}`;
+    if (qtyInput) {
+        qtyInput.max = stock > 0 ? stock : 0;
+    }
+}
+
+document.getElementById('barangKeluarModal')?.addEventListener('click', function(e) {
+    if (e.target === this) closeBarangKeluarModal();
+});
+</script>
 </body>
 </html>

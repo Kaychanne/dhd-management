@@ -405,22 +405,35 @@ class StokGudangController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    public function edit($id)
-    {
-        $material = DB::table('materials')
-            ->where('id', $id)
-            ->first();
+public function edit($id)
+{
+    $material = DB::table('materials')
+        ->where('id', $id)
+        ->first();
 
-        if (!$material) {
-            abort(404);
-        }
-
-        $data =$this->formData();
-        $data['material'] =$material;
-
-        return view('stokgudang.edit', $data);
+    if (!$material) {
+        abort(404);
     }
 
+    $currentStock = DB::table('inventory_transactions')
+        ->where('material_id', $id)
+        ->selectRaw("
+            COALESCE(SUM(
+                CASE
+                    WHEN type = 'in' THEN quantity
+                    WHEN type = 'out' THEN -quantity
+                    ELSE 0
+                END
+            ), 0) AS net_stock
+        ")
+        ->value('net_stock') ?? 0;
+
+    $data = $this->formData();
+    $data['material'] = $material;
+    $data['currentStock'] = (float) $currentStock;
+
+    return view('stokgudang.edit', $data);
+}
     /*
     |--------------------------------------------------------------------------
     | UPDATE
@@ -490,7 +503,77 @@ class StokGudangController extends Controller
             ->route('stokgudang.index')
             ->with('success', 'Data material berhasil diperbarui.');
     }
+    /*
+|--------------------------------------------------------------------------
+| BARANG KELUAR (OUT)
+|--------------------------------------------------------------------------
+*/
 
+public function storeOut(Request $request)
+{
+    $validated = $request->validate([
+        'material_id'      => 'required|integer|exists:materials,id',
+        'quantity'         => 'required|numeric|gt:0',
+        'transaction_date' => 'required|date',
+        'notes'            => 'nullable|string|max:500',
+    ]);
+
+    $materialId = (int) $validated['material_id'];
+    $qtyOut = round((float) $validated['quantity'], 2);
+
+    $currentStock = (float) (DB::table('inventory_transactions')
+        ->where('material_id', $materialId)
+        ->selectRaw("
+            COALESCE(SUM(
+                CASE
+                    WHEN LOWER(type) = 'in' THEN quantity
+                    WHEN LOWER(type) = 'out' THEN -quantity
+                    ELSE 0
+                END
+            ), 0) AS net_stock
+        ")
+        ->value('net_stock') ?? 0);
+
+    if ($qtyOut > $currentStock) {
+        return back()
+            ->withInput()
+            ->with('error', 'Jumlah barang keluar (' . number_format($qtyOut, 2, ',', '.') . ') melebihi stok tersedia (' . number_format($currentStock, 2, ',', '.') . ').');
+    }
+
+    $defaultSupplierId = (int) (DB::table('supplier')->value('id') ?? 0);
+
+    DB::transaction(function () use ($validated, $materialId, $qtyOut, $defaultSupplierId, $currentStock) {
+    DB::table('inventory_transactions')->insert([
+        'purchase_id'      => null,
+        'material_id'      => $materialId,
+        'supplier_id'      => $defaultSupplierId,
+        'type'             => 'out',
+        'quantity'         => $qtyOut,
+        'unit_price'       => 0,
+        'total_price'      => 0,
+        'transaction_date' => $validated['transaction_date'],
+        'reference_number' => 'OUT-' . now()->format('YmdHis') . '-' . strtoupper(Str::random(4)),
+        'notes'            => $validated['notes'] ?? 'Barang keluar dari gudang',
+        'created_by'       => auth()->id(),
+    ]);
+
+    $newStock = round($currentStock - $qtyOut, 2);
+
+    DB::table('materials')
+        ->where('id', $materialId)
+        ->update([
+            'stok'       => $newStock,
+            'updated_at' => now(),
+        ]);
+});
+
+    return redirect()
+        ->route('stokgudang.index', [
+            'month' => \Carbon\Carbon::parse($validated['transaction_date'])->month,
+            'year'  => \Carbon\Carbon::parse($validated['transaction_date'])->year,
+        ])
+        ->with('success', 'Barang keluar berhasil dicatat dan stok gudang diperbarui.');
+}
     /*
     |--------------------------------------------------------------------------
     | DELETE

@@ -14,7 +14,7 @@ class MasterHargaController extends Controller
             'material.category',
             'material.brand',
             'supplier'
-        ])->latest('price_date')->get();
+        ])->latest('price_date')->latest('id')->get();
 
         $totalMaterials = Material::count();
         $totalPrices = MasterHarga::count();
@@ -26,23 +26,14 @@ class MasterHargaController extends Controller
         ));
     }
 
-    // HALAMAN TAMBAH HARGA
     public function create()
     {
-        $materials = Material::with([
-            'category',
-            'brand'
-        ])->orderBy('name')->get();
-
+        $materials = Material::with(['category', 'brand'])->orderBy('name')->get();
         $suppliers = Supplier::orderBy('name')->get();
 
-        return view('masterharga.create', compact(
-            'materials',
-            'suppliers'
-        ));
+        return view('masterharga.create', compact('materials', 'suppliers'));
     }
 
-    // SIMPAN HARGA BARU
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -54,37 +45,31 @@ class MasterHargaController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        MasterHarga::create($validated);
+        DB::transaction(function () use ($validated) {
+            if ((bool) $validated['is_reference']) {
+                MasterHarga::where('material_id', $validated['material_id'])
+                    ->update(['is_reference' => false]);
+            }
+
+            MasterHarga::create($validated);
+        });
 
         return redirect()
             ->route('masterharga.index')
             ->with('success', 'Data harga berhasil ditambahkan!');
     }
 
-    // HALAMAN EDIT HARGA
     public function edit($id)
     {
-        $price = MasterHarga::with([
-            'material.category',
-            'material.brand',
-            'supplier'
-        ])->findOrFail($id);
+        $price = MasterHarga::with(['material.category', 'material.brand', 'supplier'])
+            ->findOrFail($id);
 
-        $materials = Material::with([
-            'category',
-            'brand'
-        ])->orderBy('name')->get();
-
+        $materials = Material::with(['category', 'brand'])->orderBy('name')->get();
         $suppliers = Supplier::orderBy('name')->get();
 
-        return view('masterharga.edit', compact(
-            'price',
-            'materials',
-            'suppliers'
-        ));
+        return view('masterharga.edit', compact('price', 'materials', 'suppliers'));
     }
 
-    // UPDATE HARGA
     public function update(Request $request, $id)
     {
         $price = MasterHarga::findOrFail($id);
@@ -98,18 +83,24 @@ class MasterHargaController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        $price->update($validated);
+        DB::transaction(function () use ($price, $validated) {
+            if ((bool) $validated['is_reference']) {
+                MasterHarga::where('material_id', $validated['material_id'])
+                    ->where('id', '!=', $price->id)
+                    ->update(['is_reference' => false]);
+            }
+
+            $price->update($validated);
+        });
 
         return redirect()
             ->route('masterharga.index')
             ->with('success', 'Data harga berhasil diperbarui!');
     }
 
-    // HAPUS HARGA
     public function destroy($id)
     {
         $price = MasterHarga::findOrFail($id);
-
         $price->delete();
 
         return redirect()
@@ -117,4 +108,3 @@ class MasterHargaController extends Controller
             ->with('success', 'Data harga berhasil dihapus!');
     }
 }
-?>
