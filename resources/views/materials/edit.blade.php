@@ -15,7 +15,7 @@
 <body>
 
 <div class="dashboard-wrapper">
- 
+
     <aside class="sidebar">
         <div class="sidebar-brand">
             <div class="brand-logo">DHD</div>
@@ -52,14 +52,14 @@
                     </div>
                 </div>
 
-              
+
                 <form action="{{ Route::has('materials.update') ? route('materials.update', $material->id) : url('/materials/' . $material->id) }}" method="POST" class="form-card">
                     @csrf
                     @method('PUT')
 
                     <div class="form-body">
 
-                   
+
                         <div class="form-section">
                             <h3 class="section-title">
                                 <i data-lucide="package"></i>
@@ -67,21 +67,21 @@
                             </h3>
 
                             <div class="form-grid">
-                     
+
                                 <div class="form-group">
                                     <label for="code">Kode Material (Code) <span class="required">*</span></label>
                                     <input type="text" id="code" name="code" value="{{ old('code', $material->code) }}" required>
                                     @error('code') <span class="error-msg">{{ $message }}</span> @enderror
                                 </div>
 
-                           
+
                                 <div class="form-group">
                                     <label for="name">Nama Material (Name) <span class="required">*</span></label>
                                     <input type="text" id="name" name="name" value="{{ old('name', $material->name) }}" required>
                                     @error('name') <span class="error-msg">{{ $message }}</span> @enderror
                                 </div>
 
-                        
+
                                 <div class="form-group">
                                     <label for="category_id">Kategori <span class="required">*</span></label>
                                     <select id="category_id" name="category_id" required>
@@ -116,7 +116,7 @@
                             </div>
                         </div>
 
-         
+
                         <div class="form-section">
                             <h3 class="section-title">
                                 <i data-lucide="sliders"></i>
@@ -124,35 +124,35 @@
                             </h3>
 
                             <div class="form-grid">
-                   
+
                                 <div class="form-group col-span-2">
                                     <label for="specification">Spesifikasi Detail <span class="required">*</span></label>
                                     <input type="text" id="specification" name="specification" value="{{ old('specification', $material->specification) }}" required>
                                     @error('specification') <span class="error-msg">{{ $message }}</span> @enderror
                                 </div>
 
-                          
+
                                 <div class="form-group">
                                     <label for="size">Ukuran (Size) <span class="required">*</span></label>
                                     <input type="text" id="size" name="size" value="{{ old('size', $material->size) }}" required>
                                     @error('size') <span class="error-msg">{{ $message }}</span> @enderror
                                 </div>
 
-                        
+
                                 <div class="form-group">
                                     <label for="color">Warna (Color) <span class="required">*</span></label>
                                     <input type="text" id="color" name="color" value="{{ old('color', $material->color) }}" required>
                                     @error('color') <span class="error-msg">{{ $message }}</span> @enderror
                                 </div>
 
-                        
+
                                 <div class="form-group">
                                     <label for="motif">Motif <span class="required">*</span></label>
                                     <input type="text" id="motif" name="motif" value="{{ old('motif', $material->motif) }}" required>
                                     @error('motif') <span class="error-msg">{{ $message }}</span> @enderror
                                 </div>
 
-                         
+
                                 <div class="form-group">
                                     <label for="finish">Finishing <span class="required">*</span></label>
                                     <input type="text" id="finish" name="finish" value="{{ old('finish', $material->finish) }}" required>
@@ -161,19 +161,25 @@
                             </div>
                         </div>
 
-                 
+
                         <div class="form-section">
                             <h3 class="section-title">
                                 <i data-lucide="archive"></i>
-                                Satuan, Stok & Deskripsi
+                                Satuan, Stok, Harga & Deskripsi
                             </h3>
 
                             <div class="form-grid">
-                    
+
                                 <div class="form-group">
                                     <label for="unit">Satuan (Unit) <span class="required">*</span></label>
                                     <input type="text" id="unit" name="unit" value="{{ old('unit', $material->unit) }}" required>
                                     @error('unit') <span class="error-msg">{{ $message }}</span> @enderror
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="reference_price">Harga Acuan (Rp) <span class="required">*</span></label>
+                                    <input type="number" step="0.01" min="0" id="reference_price" name="reference_price" value="{{ old('reference_price', $material->reference_price) }}" placeholder="Contoh: 185000" required>
+                                    @error('reference_price') <span class="error-msg">{{ $message }}</span> @enderror
                                 </div>
 
                                 <div class="form-group">
@@ -182,7 +188,7 @@
                                     @error('stok') <span class="error-msg">{{ $message }}</span> @enderror
                                 </div>
 
-                                <div class="form-group col-span-2">
+                                <div class="form-group">
                                     <label for="minimum_stock">Minimum Stok (Peringatan) <span class="required">*</span></label>
                                     <input type="number" step="0.01" id="minimum_stock" name="minimum_stock" value="{{ old('minimum_stock', $material->minimum_stock) }}" required>
                                     @error('minimum_stock') <span class="error-msg">{{ $message }}</span> @enderror
@@ -198,7 +204,7 @@
 
                     </div>
 
-         
+
                     <div class="form-footer">
                         <a href="{{ Route::has('inventori.index') ? route('inventori.index') : '#' }}" class="btn btn-outline">Batal</a>
                         <button type="submit" class="btn btn-primary">

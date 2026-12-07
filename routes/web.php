@@ -30,7 +30,7 @@ Route::middleware('auth')->group(function () {
 });
 
 
-// Route::resource('materials', MaterialController::class);
+Route::resource('materials', MaterialController::class);
 
 
 Route::get('/masterharga', [MasterHargaController::class, 'index'])
