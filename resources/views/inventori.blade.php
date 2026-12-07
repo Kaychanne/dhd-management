@@ -214,7 +214,7 @@
                         <div class="stat-icon blue"><i data-lucide="archive"></i></div>
                         <div class="stat-details">
                             <span class="stat-label">Total Stok</span>
-                            <h3 class="stat-value">{{ number_format(collect($materials ?? [])->sum('stok'), 0, ',', '.') }}</h3>
+                            <h3 class="stat-value">{{ number_format($totalStok, 0, ',', '.') }}</h3>
                             <span class="stat-trend positive"><i data-lucide="arrow-up-right"></i> 8% dari bulan lalu</span>
                         </div>
                     </div>
@@ -223,7 +223,7 @@
                         <div class="stat-icon green"><i data-lucide="box"></i></div>
                         <div class="stat-details">
                             <span class="stat-label">Nilai Persediaan</span>
-                            <h3 class="stat-value">Rp {{ number_format($nilaiPersediaan ?? 485250000, 0, ',', '.') }}</h3>
+                            <h3 class="stat-value">Rp {{ number_format($nilaiPersediaan, 0, ',', '.') }}</h3>
                             <span class="stat-trend positive"><i data-lucide="arrow-up-right"></i> 6% dari bulan lalu</span>
                         </div>
                     </div>
@@ -232,7 +232,7 @@
                         <div class="stat-icon warning"><i data-lucide="alert-triangle"></i></div>
                         <div class="stat-details">
                             <span class="stat-label">Stok Menipis</span>
-                            <h3 class="stat-value">{{ number_format($stokMenipisCount ?? 0, 0, ',', '.') }}</h3>
+                            <h3 class="stat-value">{{ number_format($stokHabisCount, 0, ',', '.') }}</h3>
                             <span class="stat-subtext warning">Perlu perhatian</span>
                         </div>
                     </div>
@@ -241,7 +241,7 @@
                         <div class="stat-icon danger"><i data-lucide="package-x"></i></div>
                         <div class="stat-details">
                             <span class="stat-label">Stok Habis</span>
-                            <h3 class="stat-value">{{ number_format($stokHabisCount ?? 0, 0, ',', '.') }}</h3>
+                            <h3 class="stat-value">{{ number_format($stokHabisCount, 0, ',', '.') }}</h3>
                             <span class="stat-subtext danger">Segera restock</span>
                         </div>
                     </div>

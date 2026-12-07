@@ -43,7 +43,7 @@
         <div class="topbar-right">
             <div class="date-info"><i data-lucide="calendar-days"></i><div><strong id="currentDate"></strong><span id="currentTime"></span></div></div>
             <button class="notification-button" type="button"><i data-lucide="bell"></i><span class="notification-dot"></span></button>
-            <div class="admin-profile"><div class="admin-avatar">{{ strtoupper(substr(auth()->user()->name ?? 'ST', 0, 2)) }}</div><span>{{ auth()->user()->name ?? 'Admin' }}</span><i data-lucide="chevron-down"></i></div>
+            <div class="admin-profile"><div class="admin-avatar">{{ strtoupper(substr(auth()->user()->name ?? 'ST', 0, 2)) }}</div><span>{{ auth()->user()->name ?? 'Steven' }}</span><i data-lucide="chevron-down"></i></div>
         </div>
     </header>
 

@@ -1,7 +1,6 @@
 <?php
 
 namespace App\Http\Controllers;
-
 use App\Models\Category;
 use App\Models\Brand;
 use App\Models\Material;
@@ -9,16 +8,54 @@ use Illuminate\Http\Request;
 
 class MaterialController extends Controller
 {
-
+    // ==============================
+    // HALAMAN INVENTORI
+    // ==============================
     public function index()
     {
         $categories = Category::all();
+
         $materials = Material::with(['category', 'brand'])->get();
 
-        return view('inventori', compact('categories', 'materials'));
+        // Menghitung material dengan stok aman
+        $stokAmanCount = $materials->filter(function ($item) {
+            return (float) $item->stok > (float) $item->minimum_stock;
+        })->count();
+
+        // Menghitung material dengan stok menipis
+        $stokMenipisCount = $materials->filter(function ($item) {
+            return (float) $item->stok > 0 &&
+                   (float) $item->stok <= (float) $item->minimum_stock;
+        })->count();
+
+        // Menghitung material dengan stok habis
+        $stokHabisCount = $materials->filter(function ($item) {
+            return (float) $item->stok <= 0;
+        })->count();
+
+        // Menghitung total stok seluruh material
+        $totalStok = $materials->sum('stok');
+
+        // Menghitung nilai persediaan
+        $nilaiPersediaan = $materials->sum(function ($item) {
+            return (float) $item->stok * (float) $item->price;
+        });
+
+        return view('inventori', compact(
+            'categories',
+            'materials',
+            'stokAmanCount',
+            'stokMenipisCount',
+            'stokHabisCount',
+            'totalStok',
+            'nilaiPersediaan'
+        ));
     }
 
 
+    // ==============================
+    // HALAMAN TAMBAH MATERIAL
+    // ==============================
     public function create()
     {
         $categories = Category::all();
@@ -26,23 +63,39 @@ class MaterialController extends Controller
 
         return view('materials.create', compact('categories', 'brands'));
     }
+
+
+    // ==============================
+    // DETAIL MATERIAL
+    // ==============================
     public function show($id)
     {
         $material = Material::findOrFail($id);
-        return view('materials.show', compact('material')); 
-        
+
+        return view('materials.show', compact('material'));
     }
 
+
+    // ==============================
+    // HALAMAN EDIT MATERIAL
+    // ==============================
     public function edit($id)
     {
         $material = Material::findOrFail($id);
         $categories = Category::all();
         $brands = Brand::all();
 
-        return view('materials.edit', compact('material', 'categories', 'brands'));
+        return view('materials.edit', compact(
+            'material',
+            'categories',
+            'brands'
+        ));
     }
 
 
+    // ==============================
+    // UPDATE MATERIAL
+    // ==============================
     public function update(Request $request, $id)
     {
         $material = Material::findOrFail($id);
@@ -66,17 +119,30 @@ class MaterialController extends Controller
 
         $material->update($validated);
 
-        return redirect()->route('inventori.index')->with('success', 'Data material berhasil diperbarui!');
+        return redirect()
+            ->route('inventori.index')
+            ->with('success', 'Data material berhasil diperbarui!');
     }
 
 
+    // ==============================
+    // HAPUS MATERIAL
+    // ==============================
     public function destroy($id)
     {
         $material = Material::findOrFail($id);
+
         $material->delete();
 
-        return redirect()->route('inventori.index')->with('success', 'Material berhasil dihapus!');
+        return redirect()
+            ->route('inventori.index')
+            ->with('success', 'Material berhasil dihapus!');
     }
+
+
+    // ==============================
+    // SIMPAN MATERIAL BARU
+    // ==============================
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -98,6 +164,8 @@ class MaterialController extends Controller
 
         Material::create($validated);
 
-        return redirect()->route('inventori.index')->with('success', 'Material berhasil ditambahkan!');
+        return redirect()
+            ->route('inventori.index')
+            ->with('success', 'Material berhasil ditambahkan!');
     }
 }
